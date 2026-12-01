@@ -30,7 +30,7 @@ function cookie(req, name) {
 //    환경변수가 있으면 환경변수를 먼저 씁니다.
 const TEMP_DEFAULTS = {
   KAKAO_REST_API_KEY: '0254260d75706e895a62162a173a1834',
-  KAKAO_CLIENT_SECRET: 'a6RfhCpCofvljnf1zYbPNBAehxGX4Ylp',
+  KAKAO_CLIENT_SECRET: 'a6RfhCpCofvIjnf1zYbPNBAehxGX4Ylp',
 };
 
 function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = process.env, useDefaults = given === process.env } = {}) {
