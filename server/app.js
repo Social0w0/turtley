@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { hashPassword, verifyPassword } = require('./auth');
 const { createCore } = require('./core');
+const { mountKakao } = require('./kakao');
 
 const nodeAuth = {
   hash: pw => hashPassword(pw),
@@ -10,10 +11,14 @@ const nodeAuth = {
   token: () => crypto.randomBytes(24).toString('hex'),
 };
 
-function createApp(db) {
+function createApp(db, opts = {}) {
   const app = express();
+  app.set('trust proxy', 1); // Render 는 프록시 뒤라서 https 주소를 제대로 알려면 필요해요
   const core = createCore(db, nodeAuth);
   app.use(express.json({ limit: '100kb' }));
+
+  // 카카오 로그인 (/auth/kakao, /oauth, /api/auth/oauth)
+  mountKakao(app, core, opts.kakao);
 
   // 모든 API 는 core 가 처리 (미리보기와 같은 코드)
   app.use('/api', async (req, res) => {

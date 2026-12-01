@@ -22,7 +22,7 @@ function createCore(db, auth, opts = {}) {
   // 서버 없는 미리보기에선 혼자 보니까 선생님 자동 답장을 켜요. 실제 서버에선 사람끼리만 주고받아요.
   const autoReply = !!opts.autoReply;
   const now = () => new Date().toISOString();
-  const pubUser = u => u && { id: u.id, role: u.role, name: u.name, email: u.email, region: u.region };
+  const pubUser = u => u && { id: u.id, role: u.role, name: u.name, email: u.email, region: u.region, ...(u.kakaoId && { via: 'kakao' }) };
   const tutorOf = u => u && db.find('tutors', t => t.userId === u.id);
   const pubTutor = t => {
     const { userId, docs, demoAuto, ...rest } = t;
@@ -535,7 +535,21 @@ function createCore(db, auth, opts = {}) {
       return { status: 500, body: { error: '서버 오류가 발생했어요.' } };
     }
   }
-  return { handle, state };
+  // 간편 로그인(카카오 등): 처음이면 보호자 계정을 새로 만들고, 다음부터는 같은 계정으로 들어와요.
+  function oauthLogin({ provider, id, name, email }) {
+    const key = provider + 'Id';
+    let u = db.find('users', x => x[key] === id);
+    if (!u) {
+      const em = str(email, 100).toLowerCase();
+      u = db.insert('users', {
+        role: 'parent', adult: false, name: str(name, 30) || '터틀리 회원',
+        email: em && !db.find('users', x => x.email === em) ? em : null,
+        [key]: id, region: '서울', consents: { via: provider, at: now() },
+      });
+    }
+    return issue(u);
+  }
+  return { handle, state, oauthLogin };
 }
 
 module.exports = { createCore };

@@ -1,3 +1,6 @@
+// 로컬 개발: 프로젝트 루트의 .env 를 읽어요 (Render 에선 Environment 설정이 바로 들어와요)
+try { process.loadEnvFile?.(); } catch { /* .env 없음 */ }
+
 const { openStore } = require('./db');
 const { createApp } = require('./app');
 const { seed } = require('./seed');
