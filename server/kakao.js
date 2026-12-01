@@ -25,7 +25,16 @@ function cookie(req, name) {
   return null;
 }
 
-function mountKakao(app, core, { fetchImpl = globalThis.fetch, env = process.env } = {}) {
+// ⚠ 임시 확인용 기본값 (2026-12-01 요청). 저장소가 공개라서 이 값은 누구나 볼 수 있어요.
+//    확인이 끝나면 카카오 콘솔에서 재발급하고 Render 환경변수로 옮긴 뒤 이 두 줄을 지우세요.
+//    환경변수가 있으면 환경변수를 먼저 씁니다.
+const TEMP_DEFAULTS = {
+  KAKAO_REST_API_KEY: '0254260d75706e895a62162a173a1834',
+  KAKAO_CLIENT_SECRET: 'a6RfhCpCofvljnf1zYbPNBAehxGX4Ylp',
+};
+
+function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = process.env, useDefaults = given === process.env } = {}) {
+  const env = useDefaults ? { ...TEMP_DEFAULTS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v)) } : given;
   const tickets = new Map(); // 1회용 코드 → { token, exp }
   const enabled = () => !!env.KAKAO_REST_API_KEY;
   const redirectUri = req => env.KAKAO_REDIRECT_URI || `${req.protocol}://${req.get('host')}/oauth`;
