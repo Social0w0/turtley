@@ -1336,10 +1336,12 @@ function shell() {
 }
 // 카카오 로그인에서 돌아왔을 때: #oauth=<1회용 코드> 를 세션으로 바꾸고 주소창에서 지워요.
 const OAUTH_ERR = { off: '카카오 로그인이 아직 설정되지 않았어요', cancel: '카카오 로그인을 취소했어요', state: '로그인 시간이 지났어요. 다시 시도해 주세요', kakao: '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요' };
+// 카카오 오류 코드별 안내 (https://developers.kakao.com/docs/latest/ko/rest-api/reference#error-code)
+const OAUTH_HINT = { KOE010: '카카오 클라이언트 시크릿이 맞지 않아요', KOE006: '카카오 콘솔의 리다이렉트 URI를 확인해 주세요', KOE303: '카카오 콘솔의 리다이렉트 URI를 확인해 주세요', KOE101: '카카오 REST API 키를 확인해 주세요', KOE320: '로그인 시간이 지났어요. 다시 시도해 주세요' };
 async function finishOAuth() {
   const m = location.hash.match(/^#oauth(-error)?=([\w-]+)$/); if (!m) return false;
   history.replaceState(null, '', location.pathname + location.search + '#login');
-  if (m[1]) { setTimeout(() => toast(OAUTH_ERR[m[2]] || OAUTH_ERR.kakao), 300); return false; }
+  if (m[1]) { const kc = (m[2].match(/^kakao-(.+)$/) || [])[1]; setTimeout(() => toast(OAUTH_ERR[m[2]] || (kc ? `${OAUTH_HINT[kc] || OAUTH_ERR.kakao} (${kc})` : OAUTH_ERR.kakao)), 300); return false; }
   try { const d = await api('/auth/oauth', { method: 'POST', body: { code: m[2] } }); setToken(d.token); UI.cf.level = null; return true; }
   catch (e) { setTimeout(() => toast(e.message), 300); return false; }
 }
