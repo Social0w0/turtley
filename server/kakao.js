@@ -30,7 +30,7 @@ function cookie(req, name) {
 //    환경변수가 있으면 환경변수를 먼저 씁니다.
 const TEMP_DEFAULTS = {
   KAKAO_REST_API_KEY: '0254260d75706e895a62162a173a1834',
-  KAKAO_CLIENT_SECRET: 'a6RfhCpCofvljnf1zYbPNBAehxGX4Ylp',
+  KAKAO_CLIENT_SECRET: 'a6RfhCpCofvIjnf1zYbPNBAehxGX4Ylp',
 };
 
 function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = process.env, useDefaults = given === process.env } = {}) {
@@ -61,10 +61,10 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
       if (env.KAKAO_CLIENT_SECRET) body.set('client_secret', env.KAKAO_CLIENT_SECRET);
       const tr = await fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body });
       const tok = await tr.json();
-      if (!tr.ok || !tok.access_token) throw new Error(`token ${tr.status} ${tok.error_code || tok.error || ''} ${tok.error_description || ''}`);
+      if (!tr.ok || !tok.access_token) throw Object.assign(new Error(`token ${tr.status} ${tok.error_code || tok.error || ''} ${tok.error_description || ''}`), { code: tok.error_code });
       const mr = await fetchImpl(ME_URL, { headers: { Authorization: 'Bearer ' + tok.access_token } });
       const me = await mr.json();
-      if (!mr.ok || !me.id) throw new Error(`me ${mr.status}`);
+      if (!mr.ok || !me.id) throw Object.assign(new Error(`me ${mr.status} ${me.code || ''} ${me.msg || ''}`), { code: me.code ? 'API' + me.code : '' });
       const acc = me.kakao_account || {};
       const out = core.oauthLogin({
         provider: 'kakao',
@@ -76,7 +76,9 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
       tickets.set(ticket, { token: out.token, exp: Date.now() + TICKET_TTL });
       return back(res, 'oauth=' + ticket);
     } catch (err) {
-      return fail(res, 'kakao', err);
+      // 카카오 오류 코드(KOE010 등)를 화면에도 보여 줘서 Render 로그 없이도 원인을 알 수 있게 해요
+      const code = /^[A-Z]{3}-?\d{1,4}$/.test(err.code || '') ? err.code : '';
+      return fail(res, code ? 'kakao-' + code : 'kakao', err);
     }
   });
 

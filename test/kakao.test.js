@@ -11,7 +11,7 @@ const fakeFetch = async (url, opts = {}) => {
   const json = d => ({ ok: true, status: 200, json: async () => d });
   if (url.startsWith('https://kauth.kakao.com/oauth/token')) {
     const b = new URLSearchParams(String(opts.body));
-    if (b.get('code') !== 'good' || b.get('client_secret') !== 'sec') return { ok: false, status: 401, json: async () => ({ error: 'invalid_grant' }) };
+    if (b.get('code') !== 'good' || b.get('client_secret') !== 'sec') return { ok: false, status: 401, json: async () => ({ error: 'invalid_client', error_code: 'KOE010' }) };
     return json({ access_token: 'at' });
   }
   if (url.startsWith('https://kapi.kakao.com/v2/user/me')) return json({ id: 42, kakao_account: { profile: { nickname: '거북맘' } } });
@@ -66,5 +66,5 @@ test('카카오 로그인: state 가 다르거나 취소하면 돌려보냄', as
   assert.equal((await get('/oauth?code=good&state=wrong', cookie)).headers.get('location'), '/#oauth-error=state');
   assert.equal((await get('/oauth?error=access_denied')).headers.get('location'), '/#oauth-error=cancel');
   const s2 = await start();
-  assert.equal((await get(`/oauth?code=bad&state=${s2.state}`, s2.cookie)).headers.get('location'), '/#oauth-error=kakao');
+  assert.equal((await get(`/oauth?code=bad&state=${s2.state}`, s2.cookie)).headers.get('location'), '/#oauth-error=kakao-KOE010');
 });
