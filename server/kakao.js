@@ -1,0 +1,85 @@
+// 카카오 로그인 (REST API, 인가 코드 방식).
+//
+// 흐름: [카카오로 계속하기] → GET /auth/kakao → 카카오 동의 화면 → GET /oauth?code=..&state=..
+//       → 서버가 토큰 교환·사용자 조회 → 터틀리 세션 발급 → /#oauth=<1회용 코드> 로 돌려보냄
+//       → 화면이 POST /api/auth/oauth 로 1회용 코드를 세션 토큰으로 바꿈
+//
+// 키는 코드에 넣지 않고 환경변수로만 읽습니다 (.env 또는 Render Environment).
+//   KAKAO_REST_API_KEY   카카오 개발자 콘솔 > 앱 키 > REST API 키
+//   KAKAO_CLIENT_SECRET  카카오 로그인 > 보안 > 클라이언트 시크릿 (활성화했다면 필수)
+//   KAKAO_REDIRECT_URI   (선택) 기본값은 접속한 주소 + /oauth. 콘솔에 등록한 값과 글자까지 같아야 해요.
+const crypto = require('crypto');
+
+const AUTH_URL = 'https://kauth.kakao.com/oauth/authorize';
+const TOKEN_URL = 'https://kauth.kakao.com/oauth/token';
+const ME_URL = 'https://kapi.kakao.com/v2/user/me';
+const STATE_COOKIE = 'tt_kakao_state';
+const TICKET_TTL = 2 * 60 * 1000;
+
+function cookie(req, name) {
+  const h = req.headers.cookie || '';
+  for (const part of h.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
+function mountKakao(app, core, { fetchImpl = globalThis.fetch, env = process.env } = {}) {
+  const tickets = new Map(); // 1회용 코드 → { token, exp }
+  const enabled = () => !!env.KAKAO_REST_API_KEY;
+  const redirectUri = req => env.KAKAO_REDIRECT_URI || `${req.protocol}://${req.get('host')}/oauth`;
+  const back = (res, hash) => res.redirect(302, '/#' + hash);
+  const fail = (res, why, err) => { if (err) console.error('[kakao]', why, err.message || err); return back(res, 'oauth-error=' + why); };
+
+  app.get('/auth/kakao', (req, res) => {
+    if (!enabled()) return fail(res, 'off');
+    const state = crypto.randomBytes(16).toString('hex');
+    res.cookie(STATE_COOKIE, state, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 10 * 60 * 1000, path: '/' });
+    const q = new URLSearchParams({ response_type: 'code', client_id: env.KAKAO_REST_API_KEY, redirect_uri: redirectUri(req), state });
+    res.redirect(302, `${AUTH_URL}?${q}`);
+  });
+
+  app.get('/oauth', async (req, res) => {
+    const saved = cookie(req, STATE_COOKIE);
+    res.clearCookie(STATE_COOKIE, { path: '/' });
+    if (req.query.error) return fail(res, req.query.error === 'access_denied' ? 'cancel' : 'kakao');
+    if (!enabled()) return fail(res, 'off');
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    if (!code || !saved || req.query.state !== saved) return fail(res, 'state');
+    try {
+      const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: env.KAKAO_REST_API_KEY, redirect_uri: redirectUri(req), code });
+      if (env.KAKAO_CLIENT_SECRET) body.set('client_secret', env.KAKAO_CLIENT_SECRET);
+      const tr = await fetchImpl(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body });
+      const tok = await tr.json();
+      if (!tr.ok || !tok.access_token) throw new Error(`token ${tr.status} ${tok.error_code || tok.error || ''} ${tok.error_description || ''}`);
+      const mr = await fetchImpl(ME_URL, { headers: { Authorization: 'Bearer ' + tok.access_token } });
+      const me = await mr.json();
+      if (!mr.ok || !me.id) throw new Error(`me ${mr.status}`);
+      const acc = me.kakao_account || {};
+      const out = core.oauthLogin({
+        provider: 'kakao',
+        id: String(me.id),
+        name: acc.profile?.nickname || me.properties?.nickname || '',
+        email: acc.is_email_valid && acc.is_email_verified ? acc.email : '',
+      });
+      const ticket = crypto.randomBytes(24).toString('hex');
+      tickets.set(ticket, { token: out.token, exp: Date.now() + TICKET_TTL });
+      return back(res, 'oauth=' + ticket);
+    } catch (err) {
+      return fail(res, 'kakao', err);
+    }
+  });
+
+  // 화면이 1회용 코드를 세션 토큰으로 바꿔 가요. 코드는 한 번 쓰면 사라져요.
+  app.post('/api/auth/oauth', (req, res) => {
+    const now = Date.now();
+    for (const [k, v] of tickets) if (v.exp < now) tickets.delete(k);
+    const t = tickets.get(String(req.body?.code || ''));
+    if (!t) return res.status(400).json({ error: '로그인 시간이 지났어요. 다시 시도해 주세요.' });
+    tickets.delete(String(req.body.code));
+    res.json({ token: t.token });
+  });
+}
+
+module.exports = { mountKakao };
