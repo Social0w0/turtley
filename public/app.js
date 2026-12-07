@@ -1376,5 +1376,48 @@ async function boot() {
   inboxSig = sigOf(S.threads); setInterval(checkInbox, 3000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkInbox(); });
 }
+/* ===================== 가로 줄 마우스 끌기·휠 ===================== */
+// 휴대폰에선 손가락으로 넘기지만, PC 마우스로는 가로 줄(필터·주제 칩 등)을 넘길 수 없어서
+// 마우스로 잡아 끌기와 세로 휠 → 가로 스크롤을 붙여요. 끈 뒤에는 칩이 눌리지 않게 클릭을 막아요.
+const HSCROLL = '.chips:not(.wrap), .hs, .quick, .rp-nav, .lvl';
+function hscrollable(el) { return el && el.scrollWidth > el.clientWidth + 1; }
+function initDragScroll() {
+  let st = null, blockClick = false;
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = e.target.closest(HSCROLL); if (!hscrollable(el)) return;
+    const z = el.getBoundingClientRect().width / el.offsetWidth || 1;
+    st = { el, id: e.pointerId, x: e.clientX, left: el.scrollLeft, z, moved: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x;
+    if (!st.moved) {
+      if (Math.abs(dx) < 5) return;
+      st.moved = true; st.el.classList.add('dragging');
+      try { st.el.setPointerCapture(st.id); } catch (_) {}
+    }
+    st.el.scrollLeft = st.left - dx / st.z; e.preventDefault();
+  });
+  const end = e => {
+    if (!st || (e && e.pointerId !== st.id)) return;
+    if (st.moved) { blockClick = true; st.el.classList.remove('dragging'); setTimeout(() => { blockClick = false; }, 0); }
+    st = null;
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  // 끌고 놓았을 때 생기는 클릭은 버려요.
+  document.addEventListener('click', e => { if (blockClick) { e.preventDefault(); e.stopPropagation(); blockClick = false; } }, true);
+  document.addEventListener('dragstart', e => { if (st && st.moved) e.preventDefault(); });
+  // 세로 휠을 가로로: 끝에 닿으면 페이지가 이어서 내려가요.
+  document.addEventListener('wheel', e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const el = e.target.closest && e.target.closest(HSCROLL); if (!hscrollable(el)) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientWidth : e.deltaY;
+    const max = el.scrollWidth - el.clientWidth;
+    if ((dy < 0 && el.scrollLeft <= 0) || (dy > 0 && el.scrollLeft >= max - 1)) return;
+    e.preventDefault(); el.scrollLeft += dy;
+  }, { passive: false });
+}
+initDragScroll();
 boot();
 })();

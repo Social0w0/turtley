@@ -222,6 +222,9 @@ a.next{color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 20px 4px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-inline:20px}
 .chips::-webkit-scrollbar{display:none}
 .chips.wrap{flex-wrap:wrap;overflow:visible;padding:0}
+@media (hover:hover) and (pointer:fine){:is(.chips:not(.wrap),.hs,.quick,.rp-nav,.lvl){cursor:grab}}
+:is(.chips,.hs,.quick,.rp-nav,.lvl).dragging{cursor:grabbing;scroll-snap-type:none;user-select:none}
+:is(.chips,.hs,.quick,.rp-nav,.lvl).dragging *{cursor:grabbing}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--group);color:var(--ink2);border-radius:999px;min-height:40px;padding:0 15px;font-size:15px;font-weight:500;scroll-snap-align:start;white-space:nowrap}
 .chip:hover{border-color:var(--line-hover)}
 .chip svg{color:var(--muted)}
