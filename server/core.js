@@ -6,6 +6,8 @@ const { SUBJECTS, TARGETS, MODES, REGIONS, TRAITS, TRAIT_ADJ, DOCS, PRICE_MIN, P
 
 const SUBJ_IDS = SUBJECTS.map(s => s.id);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// 여러 줄 글(게시글·댓글): 줄바꿈은 살리고 \r\n 통일, 빈 줄은 최대 2줄까지
+const multi = (v, max = 500) => str(typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{4,}/g, '\n\n\n') : v, max);
 const arr = (v, allowed, max = 10) => (Array.isArray(v) ? [...new Set(v.filter(x => allowed.includes(x)))].slice(0, max) : []);
 const isLevel = k => LEVELS.some(l => l.key === k);
 const isAge = k => AGES.some(a => a.key === k);
@@ -457,7 +459,7 @@ function createCore(db, auth, opts = {}) {
   });
   on('POST', /^\/posts$/, ({ me, body }) => {
     need(me);
-    const title = str(body.title, 40), text = str(body.body, 1000);
+    const title = str(body.title, 40), text = multi(body.body, 1000);
     if (!title) fail(400, '제목을 적어 주세요.');
     if (!text) fail(400, '내용을 적어 주세요.');
     const board = BOARDS.slice(1).includes(body.board) ? body.board : '질문';
@@ -480,7 +482,7 @@ function createCore(db, auth, opts = {}) {
   on('POST', /^\/posts\/([^/]+)\/comments$/, ({ me, body, m }) => {
     need(me);
     const p = db.find('posts', x => x.id === m[1]) || fail(404, '글을 찾을 수 없어요.');
-    const t = str(body.text, 300); if (!t) fail(400, '댓글을 적어 주세요.');
+    const t = multi(body.text, 300); if (!t) fail(400, '댓글을 적어 주세요.');
     const comments = [...p.comments, { id: db.id(), userId: me.id, n: nickOf(me), t: maskPhone(t), tutor: me.role === 'tutor', at: now() }];
     return { post: viewPost(db.update('posts', p.id, { comments }), me, true) };
   });
