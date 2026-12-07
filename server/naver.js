@@ -28,8 +28,13 @@ function cookie(req, name) {
   return null;
 }
 
-// 임시 키를 코드에 넣어야 할 때만 여기에 (환경변수가 있으면 환경변수를 먼저 써요). 지금은 비어 있어요.
-const TEMP_DEFAULTS = {};
+// ⚠ 임시 확인용 기본값 (2026-12-07 요청). 저장소가 공개라서 이 값은 누구나 볼 수 있어요.
+//    확인이 끝나면 네이버 개발자센터에서 Client Secret 을 재발급하고 Render 환경변수로 옮긴 뒤 이 값을 지우세요.
+//    환경변수가 있으면 환경변수를 먼저 씁니다.
+const TEMP_DEFAULTS = {
+  NAVER_CLIENT_ID: 'S_TtlTC_d6rFvHkNysQp',
+  NAVER_CLIENT_SECRET: 'uNibG6yZYa',
+};
 
 function mountNaver(app, core, issueTicket, { fetchImpl = globalThis.fetch, env: given = process.env, useDefaults = given === process.env } = {}) {
   const env = useDefaults ? { ...TEMP_DEFAULTS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v)) } : given;
