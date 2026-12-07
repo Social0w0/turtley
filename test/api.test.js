@@ -203,6 +203,15 @@ test('커뮤니티: 지역·게시판·단계·나이대, 공감, 댓글, 신고
   assert.equal((await call(`/posts/${id}`, { method: 'DELETE', token: p })).status, 200);
 });
 
+test('커뮤니티: 게시글·댓글 줄바꿈 유지', async () => {
+  const p = await demo('parent');
+  const w = await call('/posts', { method: 'POST', token: p, body: { title: '줄바꿈', body: '첫 줄\r\n둘째 줄  \n\n\n\n\n\n셋째 줄', board: '모임', region: '서울' } });
+  assert.equal(w.data.post.body, '첫 줄\n둘째 줄\n\n\n셋째 줄');
+  const c = await call(`/posts/${w.data.post.id}/comments`, { method: 'POST', token: p, body: { text: '하나\n둘' } });
+  assert.equal(c.data.post.comments[0].t, '하나\n둘');
+  await call(`/posts/${w.data.post.id}`, { method: 'DELETE', token: p });
+});
+
 test('아이 단계 수정, 관심 저장', async () => {
   const p = await demo('parent');
   assert.equal((await call('/kids/k1', { method: 'PATCH', token: p, body: { level: 'nope' } })).status, 400);
