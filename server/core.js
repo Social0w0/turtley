@@ -22,7 +22,7 @@ function createCore(db, auth, opts = {}) {
   // 서버 없는 미리보기에선 혼자 보니까 선생님 자동 답장을 켜요. 실제 서버에선 사람끼리만 주고받아요.
   const autoReply = !!opts.autoReply;
   const now = () => new Date().toISOString();
-  const pubUser = u => u && { id: u.id, role: u.role, name: u.name, email: u.email, region: u.region, ...(u.kakaoId && { via: 'kakao' }) };
+  const pubUser = u => u && { id: u.id, role: u.role, name: u.name, email: u.email, region: u.region, ...(u.kakaoId ? { via: 'kakao' } : u.naverId ? { via: 'naver' } : {}) };
   const tutorOf = u => u && db.find('tutors', t => t.userId === u.id);
   const pubTutor = t => {
     const { userId, docs, demoAuto, ...rest } = t;

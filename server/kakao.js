@@ -35,7 +35,8 @@ const TEMP_DEFAULTS = {
 
 function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = process.env, useDefaults = given === process.env } = {}) {
   const env = useDefaults ? { ...TEMP_DEFAULTS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v)) } : given;
-  const tickets = new Map(); // 1회용 코드 → { token, exp }
+  const tickets = new Map(); // 1회용 코드 → { token, exp } (네이버 로그인도 같이 써요)
+  const issueTicket = token => { const t = crypto.randomBytes(24).toString('hex'); tickets.set(t, { token, exp: Date.now() + TICKET_TTL }); return t; };
   const enabled = () => !!env.KAKAO_REST_API_KEY;
   const redirectUri = req => env.KAKAO_REDIRECT_URI || `${req.protocol}://${req.get('host')}/oauth`;
   const back = (res, hash) => res.redirect(302, '/#' + hash);
@@ -72,9 +73,7 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
         name: acc.profile?.nickname || me.properties?.nickname || '',
         email: acc.is_email_valid && acc.is_email_verified ? acc.email : '',
       });
-      const ticket = crypto.randomBytes(24).toString('hex');
-      tickets.set(ticket, { token: out.token, exp: Date.now() + TICKET_TTL });
-      return back(res, 'oauth=' + ticket);
+      return back(res, 'oauth=' + issueTicket(out.token));
     } catch (err) {
       // 카카오 오류 코드(KOE010 등)를 화면에도 보여 줘서 Render 로그 없이도 원인을 알 수 있게 해요
       const code = /^[A-Z]{3}-?\d{1,4}$/.test(err.code || '') ? err.code : '';
@@ -91,6 +90,7 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
     tickets.delete(String(req.body.code));
     res.json({ token: t.token });
   });
+  return { issueTicket };
 }
 
 module.exports = { mountKakao };
