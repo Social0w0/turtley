@@ -576,7 +576,7 @@ function vLogin() {
   <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="linkbtn" id="toReset">비밀번호를 잊었어요</button><button class="linkbtn" data-go="signup">회원가입</button></div>
   <div id="reset" hidden class="card" style="margin-top:6px"><div class="field" style="margin:0 0 10px"><label for="re">가입한 이메일</label><input class="in" id="re" type="email" placeholder="name@example.com"><p class="err" id="ree"></p></div><button class="btn sm" id="resetGo">재설정 메일 보내기</button></div>
   <div class="or">간편 로그인</div>
-  <div class="sns"><button class="kk" data-kakao>카카오로 계속하기</button><button class="nv" data-sns>네이버로 계속하기</button></div>
+  <div class="sns"><button class="kk" data-kakao>카카오로 계속하기</button><button class="nv" data-naver>네이버로 계속하기</button></div>
   <div class="or">데모 계정으로 바로 보기 (비밀번호 demo1234)</div>
   <div class="demo3"><button data-demo="parent">${ic('heart', 24)}보호자</button><button data-demo="tutor">${ic('sprout', 24)}선생님</button><button data-demo="admin">${ic('shield', 24)}관리자</button></div>
  </div>`,
@@ -592,7 +592,7 @@ function vLogin() {
     };
     $('#toReset').onclick = () => { const r = $('#reset'); r.hidden = !r.hidden; if (!r.hidden) $('#re').focus(); };
     $('#resetGo').onclick = () => { const v = $('#re').value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { $('#ree').textContent = '이메일 모양을 다시 확인해 주세요.'; return; } $('#ree').textContent = ''; toast('가입된 이메일이면 재설정 링크를 보냈어요'); };
-    $$('[data-sns]').forEach(b => b.onclick = () => toast('네이버 로그인은 준비 중이에요. 카카오나 이메일로 들어와 주세요'));
+    $('[data-naver]').onclick = () => { saveUI(); location.href = '/auth/naver'; };
     $('[data-kakao]').onclick = () => { saveUI(); location.href = '/auth/kakao'; };
   } };
 }
@@ -1079,7 +1079,7 @@ function vMy() {
   if (r === 'tutor') { const e = S.earnings || { done: 0, expected: 0 }; const dc = S.myTutor ? Object.values(S.myTutor.docs || {}).filter(Boolean).length : 0;
     mid = `<div class="kpi"><div><b>${e.done}회</b><span>이번 달 완료</span></div><div><b>${(e.expected / 10000).toFixed(1).replace('.0', '')}만</b><span>예상 정산</span></div><div><b>${dc}/4</b><span>안심 인증</span></div></div>
   <div class="sec"><div class="list">${row('thome', 'wallet', '#3D7B35', '선생님 홈', '정산 · 가능 시간 · 수익 계산')}${row('students', 'apply', '#3A7568', '학생 찾기', '열린 신청서에 지원하기')}${row('chat', 'chat', '#2F7468', '채팅', `${S.threads.length}개 대화`)}${row('#lib-t', 'sprout', '#8A6200', '무료 튜터 연수', 'e-도서관 튜터 연수 자료')}</div></div>`; }
-  return { title: '마이', html: `<div class="lt"><h1>마이</h1></div><div class="me"><span class="av" style="background:var(--tint)">${esc(u.name[0])}</span><div style="flex:1"><b>${esc(u.name)}${r === 'tutor' ? ' 선생님' : ' 님'}</b><small>${esc(u.email || (u.via === 'kakao' ? '카카오 계정' : ''))}</small></div><span class="tag g">${lbl}</span></div>${mid}${common}
+  return { title: '마이', html: `<div class="lt"><h1>마이</h1></div><div class="me"><span class="av" style="background:var(--tint)">${esc(u.name[0])}</span><div style="flex:1"><b>${esc(u.name)}${r === 'tutor' ? ' 선생님' : ' 님'}</b><small>${esc(u.email || (u.via === 'kakao' ? '카카오 계정' : u.via === 'naver' ? '네이버 계정' : ''))}</small></div><span class="tag g">${lbl}</span></div>${mid}${common}
   <div class="sec">${secH('데모 체험')}<div class="list">${r !== 'tutor' ? row('#sw-t', 'sprout', '#3D7B35', '선생님 화면으로 보기', '') : row('#sw-p', 'heart', '#A33461', '보호자 화면으로 보기', '')}${row('#sw-a', 'shield', '#1D1D1F', '관리자 화면', '튜터 서류 심사')}${row('#reset', 'refresh', '#6C6C70', '화면 설정 처음으로', '글자 크기·필터·작성 중인 예약')}</div></div>
   <div class="sec"><button class="btn block danger" id="lo">로그아웃</button></div>`,
   mount() {
@@ -1334,14 +1334,16 @@ function shell() {
  </div>
  <div class="report" id="report" role="dialog" aria-modal="true" aria-label="플랫폼 분석 리포트"></div>`);
 }
-// 카카오 로그인에서 돌아왔을 때: #oauth=<1회용 코드> 를 세션으로 바꾸고 주소창에서 지워요.
-const OAUTH_ERR = { off: '카카오 로그인이 아직 설정되지 않았어요', cancel: '카카오 로그인을 취소했어요', state: '로그인 시간이 지났어요. 다시 시도해 주세요', kakao: '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요' };
+// 카카오·네이버 로그인에서 돌아왔을 때: #oauth=<1회용 코드> 를 세션으로 바꾸고 주소창에서 지워요.
+const OAUTH_ERR = { off: '카카오 로그인이 아직 설정되지 않았어요', cancel: '카카오 로그인을 취소했어요', state: '로그인 시간이 지났어요. 다시 시도해 주세요', kakao: '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요',
+  'naver-off': '네이버 로그인이 아직 설정되지 않았어요', 'naver-cancel': '네이버 로그인을 취소했어요', 'naver-state': '로그인 시간이 지났어요. 다시 시도해 주세요',
+  'naver-client': '네이버 Client ID/Secret 을 확인해 주세요', 'naver-fail': '네이버 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요' };
 // 카카오 오류 코드별 안내 (https://developers.kakao.com/docs/latest/ko/rest-api/reference#error-code)
 const OAUTH_HINT = { KOE010: '카카오 클라이언트 시크릿이 맞지 않아요', KOE006: '카카오 콘솔의 리다이렉트 URI를 확인해 주세요', KOE303: '카카오 콘솔의 리다이렉트 URI를 확인해 주세요', KOE101: '카카오 REST API 키를 확인해 주세요', KOE320: '로그인 시간이 지났어요. 다시 시도해 주세요' };
 async function finishOAuth() {
   const m = location.hash.match(/^#oauth(-error)?=([\w-]+)$/); if (!m) return false;
   history.replaceState(null, '', location.pathname + location.search + '#login');
-  if (m[1]) { const kc = (m[2].match(/^kakao-(.+)$/) || [])[1]; setTimeout(() => toast(OAUTH_ERR[m[2]] || (kc ? `${OAUTH_HINT[kc] || OAUTH_ERR.kakao} (${kc})` : OAUTH_ERR.kakao)), 300); return false; }
+  if (m[1]) { const kc = (m[2].match(/^kakao-(.+)$/) || [])[1]; setTimeout(() => toast(OAUTH_ERR[m[2]] || (m[2].startsWith('naver') ? OAUTH_ERR['naver-fail'] : kc ? `${OAUTH_HINT[kc] || OAUTH_ERR.kakao} (${kc})` : OAUTH_ERR.kakao)), 300); return false; }
   try { const d = await api('/auth/oauth', { method: 'POST', body: { code: m[2] } }); setToken(d.token); UI.cf.level = null; return true; }
   catch (e) { setTimeout(() => toast(e.message), 300); return false; }
 }

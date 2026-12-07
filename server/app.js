@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { hashPassword, verifyPassword } = require('./auth');
 const { createCore } = require('./core');
 const { mountKakao } = require('./kakao');
+const { mountNaver } = require('./naver');
 
 const nodeAuth = {
   hash: pw => hashPassword(pw),
@@ -18,7 +19,9 @@ function createApp(db, opts = {}) {
   app.use(express.json({ limit: '100kb' }));
 
   // 카카오 로그인 (/auth/kakao, /oauth, /api/auth/oauth)
-  mountKakao(app, core, opts.kakao);
+  const { issueTicket } = mountKakao(app, core, opts.kakao);
+  // 네이버 로그인 (/auth/naver, /oauth/naver). 1회용 코드 교환은 카카오와 같은 /api/auth/oauth
+  mountNaver(app, core, issueTicket, opts.naver);
 
   // 모든 API 는 core 가 처리 (미리보기와 같은 코드)
   app.use('/api', async (req, res) => {
