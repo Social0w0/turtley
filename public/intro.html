@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,6 +8,7 @@
 <meta name="description" content="느린학습자 아이와 아이 속도를 아는 선생님을 1:1로 잇는 터틀리를 소개해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<script>document.documentElement.className="js";</script>
 <style>
 /* 레이아웃: 장면마다 화면 높이의 몇 배 길이를 주고, 안쪽 무대는 화면에 고정(sticky).
    스크롤 진행도(0~1)에 따라 글이 한 줄씩 떠오르고, 바탕색이 다음 장면 색으로 천천히 넘어가요. */
@@ -32,7 +33,7 @@ img{display:block;max-width:100%}
 
 /* 위쪽 바 */
 .top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:12px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));transition:background .3s,box-shadow .3s}
-.top.solid{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.top.solid{background:rgba(255,255,255,.92);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .top .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
 .top .brand img{height:28px;width:auto}
 .top .brand b{font-size:15px;opacity:.75}
@@ -53,9 +54,9 @@ img{display:block;max-width:100%}
 .scene{position:relative}
 .stage{position:sticky;top:0;height:100vh;height:100svh;display:grid;place-items:center;overflow:hidden}
 .inner{width:100%;max-width:960px;margin:0 auto;text-align:center}
-.reveal{opacity:0;transform:translateY(28px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1),filter .6s;filter:blur(4px)}
-.reveal.on{opacity:1;transform:none;filter:none}
-.reveal.past{opacity:.28}
+.js .reveal{opacity:0;transform:translateY(28px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1),filter .6s;filter:blur(4px)}
+.js .reveal.on{opacity:1;transform:none;filter:none}
+.js .reveal.past{opacity:.28}
 h1,h2{margin:0;letter-spacing:-.035em;line-height:1.22;text-wrap:balance}
 .eyebrow{font-size:15px;font-weight:700;color:var(--leaf);letter-spacing:.02em;margin:0 0 14px}
 
@@ -208,7 +209,6 @@ main{position:relative;z-index:1}
 @media (max-width:760px){.sprites{perspective:700px}}
 /* 진행 눈금이 본문과 겹치지 않게: 좌우 여백이 좁은 화면에선 본문을 살짝 안쪽으로 */
 @media (min-width:761px) and (max-width:1199px){.inner{padding-left:64px}}
-@media (prefers-reduced-motion:reduce){.sprites{display:none}}
 @media (max-width:760px){
   .cards{grid-template-columns:1fr;gap:10px}
   .card{padding:14px 16px;display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:start;border-radius:18px}
@@ -220,8 +220,9 @@ main{position:relative;z-index:1}
   .sv h2{margin-bottom:14px}
   .steps4 li{padding:11px 0}
   .steps4 li.now p{max-height:70px}
-  .phone-wrap{display:none}
-  .sv-r{display:block}
+  .mini4{display:none}
+  .sv-r{display:block;height:228px;perspective:1100px}
+  .phone-wrap{width:310px;margin:0 auto;transform:scale(.34);transform-origin:50% 0;left:-10px}
   .top .brand b{display:none}
   .meter{height:64px}
   .end img{width:88px;margin-bottom:4px}
@@ -229,9 +230,24 @@ main{position:relative;z-index:1}
   .end .btns{flex-direction:column;width:100%;max-width:320px}
   .end a{padding:14px 20px}
 }
+/* 기기에서 '애니메이션 줄이기'를 켠 경우: 글은 그대로 하나씩 밝아지되, 흔들림·흐림 없이 색만 바뀌어요 */
 @media (prefers-reduced-motion:reduce){
-  .reveal{transition:none}.hero .turtle,.end img,.hint i{animation:none}
+  .js .reveal{transform:none;filter:none;transition:opacity .45s ease}
+  .hero .turtle,.end img,.hint i{animation:none}
 }
+/* 가벼운 모드: 느린 기기(학교 크롬북 등)에서 자동으로 켜져요. 흐림·3D를 빼고 글 연출과 배경 원은 남겨요 */
+.lite .js .reveal,.lite.js .reveal{filter:none}
+.lite .sprites{display:none}
+.lite .orb{filter:none;opacity:.5;background:radial-gradient(closest-side,#E7F2DC,rgba(231,242,220,0))}
+.lite .card,.lite .top.solid{backdrop-filter:none;-webkit-backdrop-filter:none}
+.lite .card{background:rgba(255,255,255,.94)}
+.lite .phone{box-shadow:2px 2px 0 #9AA1AB,4px 4px 0 #7F8690,-12px 16px 24px rgba(30,36,26,.16)}
+@media (max-width:760px) and (max-height:700px){
+  .sv h2{font-size:26px;margin-bottom:10px}.steps4 li{padding:8px 0}.steps4 b{font-size:16px}.steps4 li.now p{font-size:14px;max-height:60px}
+  .sv-r{height:176px}.phone-wrap{transform:scale(.26)}.steps4 li.now p{display:none}
+}
+@media (max-width:760px){.safe .stage{padding-top:60px}}
+@media (max-width:760px) and (max-height:560px){.sv-r{display:none}}
 </style>
 </head>
 <body>
@@ -326,12 +342,24 @@ main{position:relative;z-index:1}
 <footer class="wrap">터틀리 · 느린학습자 맞춤형 1:1 교육 플랫폼 (데모)</footer>
 
 <script>
-(function () {
+// 오래된 브라우저 보조: NodeList.forEach
+if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+// 안전장치: 연출 스크립트가 어디서든 멈추면 글을 숨김 없이 모두 보여 줘요
+function introFallback() { var h = document.documentElement; h.className = h.className.replace(/\bjs\b/, 'no-js'); }
+addEventListener('error', function (e) { if (!e.filename || e.filename === location.href) introFallback(); });
+(function () { try {
   var scenes = [].slice.call(document.querySelectorAll('.scene'));
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 애니메이션 줄이기: 저절로 움직이는 것(둥실·회전)만 멈추고, 스크롤에 따라 나타나는 연출은 그대로 둬요
+  var reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // 가벼운 모드: 메모리·코어가 적은 기기, 또는 처음 몇 초 화면이 버벅이면 켜요. 주소에 ?lite=1 로 확인 가능
+  var root = document.documentElement, lite = false;
+  function setLite() { if (lite) return; lite = true; root.classList.add('lite'); if (typeof dustSize === 'function' && dust) dustSize(); }
+  if (/[?&]lite=1/.test(location.search) || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) setLite();
   var top = document.getElementById('top'), hint = document.getElementById('hint'), orb = document.getElementById('orb'), meter = document.getElementById('meter');
   // 장면 길이: data-len × 화면 높이
-  function size() { scenes.forEach(function (s) { s.style.height = (parseFloat(s.dataset.len || 1) * innerHeight) + 'px'; }); }
+  // 휴대폰 주소창이 들어갔다 나올 때(높이만 조금 바뀔 때)는 장면 길이를 다시 재지 않아요
+  var sizedW = 0, sizedH = 0;
+  function size(force) { var w = innerWidth, h = innerHeight; if (!force && w === sizedW && Math.abs(h - sizedH) < 160) return; sizedW = w; sizedH = h; scenes.forEach(function (s) { s.style.height = (parseFloat(s.dataset.len || 1) * innerHeight) + 'px'; }); }
   function hex(h) { h = h.replace('#', ''); return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
   function mix(a, b, t) { var x = hex(a), y = hex(b); return 'rgb(' + x.map(function (v, i) { return Math.round(v + (y[i] - v) * t); }).join(',') + ')'; }
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
@@ -342,7 +370,6 @@ main{position:relative;z-index:1}
     scenes.forEach(function (s, i) {
       // 진행도: 장면 윗변이 화면 85% 지점에 들어올 때 0 → 장면이 거의 끝날 때 1 (장면 사이에 빈 화면이 없게)
       var r = s.getBoundingClientRect(); var p = clamp((vh * .85 - r.top) / Math.max(1, s.offsetHeight - vh * .35));
-      if (reduce) p = r.top < vh ? 1 : 0;
       // 바탕색: 이 장면이 화면을 덮고 있으면 이 장면 색, 다음 장면이 아래서 올라오면 그 색으로 섞어요
       if (r.top <= vh * .5 && r.bottom > vh * .5) {
         var next = scenes[i + 1]; var t = next ? clamp((vh - next.getBoundingClientRect().top) / vh) : 0;
@@ -356,7 +383,7 @@ main{position:relative;z-index:1}
         if (el.dataset.dim) el.classList.toggle('past', p >= parseFloat(el.dataset.dim));
       });
       s.querySelectorAll('[data-count]').forEach(function (el) {
-        var a = parseFloat(el.dataset.from), b = parseFloat(el.dataset.to); var t = reduce ? 1 : clamp((p - a) / (b - a)); t = 1 - Math.pow(1 - t, 3);
+        var a = parseFloat(el.dataset.from), b = parseFloat(el.dataset.to); var t = clamp((p - a) / (b - a)); t = 1 - Math.pow(1 - t, 3);
         el.textContent = (parseFloat(el.dataset.count) * t).toFixed(+el.dataset.dec || 0);
       });
       if (s.classList.contains('promise') && orb) orb.style.setProperty('--rot', (p * 300 + (Date.now() / 120) % 360) + 'deg');
@@ -371,7 +398,7 @@ main{position:relative;z-index:1}
     sprites.forEach(function (o, i) {
       var r = o.s.getBoundingClientRect(); var rel = (vh - r.top) / vh; var len = o.s.offsetHeight / vh + 1; // 0: 장면이 아래에서 들어올 때, len: 위로 다 지나갔을 때
       var op = Math.max(0, Math.min(1, rel * 1.6, (len - rel) * 1.6)); if (op <= 0) { o.el.style.opacity = 0; return; }
-      var drift = (rel - len / 2) * vh * .22 * o.d; var bob = Math.sin(t * .8 + i) * 6;
+      var drift = (rel - len / 2) * vh * .22 * o.d; var bob = reduce ? 0 : Math.sin(t * .8 + i) * 6;
       var x = o.x / 100 * vw - o.el.offsetWidth / 2, y = o.y / 100 * vh - o.el.offsetHeight / 2 - drift + bob;
       o.el.style.opacity = op;
       o.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,' + (o.d * 120 - 60).toFixed(0) + 'px) scale(' + k + ') rotateX(' + (rel * o.rx).toFixed(1) + 'deg) rotateY(' + (rel * o.ry).toFixed(1) + 'deg) rotateZ(' + (rel * o.rz).toFixed(1) + 'deg)';
@@ -398,30 +425,32 @@ main{position:relative;z-index:1}
   // ---- 흩날리는 흰 원 ----
   var dust = document.getElementById('dust'), dctx = dust.getContext('2d'), dots = [], lastY = scrollY, vel = 0;
   function dustSize() { var dpr = Math.min(2, devicePixelRatio || 1); dust.width = dust.clientWidth * dpr; dust.height = dust.clientHeight * dpr; dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = Math.round(Math.min(46, dust.clientWidth * dust.clientHeight / 26000)); dots = [];
+    var n = Math.round(Math.min(lite ? 22 : 46, dust.clientWidth * dust.clientHeight / (lite ? 40000 : 26000))); dots = [];
     for (var i = 0; i < n; i++) dots.push({ x: Math.random() * dust.clientWidth, y: Math.random() * dust.clientHeight, r: 3 + Math.pow(Math.random(), 2) * 22, a: .35 + Math.random() * .45, vx: (Math.random() - .5) * .25, vy: -(.12 + Math.random() * .35), ph: Math.random() * 6.28 }); }
   function dustFrame(t) {
     var r = dust.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
     var w = dust.clientWidth, h = dust.clientHeight; dctx.clearRect(0, 0, w, h);
     vel = vel * .9 + (scrollY - lastY) * .1; lastY = scrollY;
     dots.forEach(function (d) {
-      d.x += d.vx + Math.sin(t / 1800 + d.ph) * .25; d.y += d.vy - vel * .04 * (d.r / 10);
+      if (!reduce) { d.x += d.vx + Math.sin(t / 1800 + d.ph) * .25; d.y += d.vy; } d.y -= vel * .04 * (d.r / 10);
       if (d.y < -30) { d.y = h + 30; d.x = Math.random() * w; } if (d.y > h + 30) d.y = -30; if (d.x < -30) d.x = w + 30; if (d.x > w + 30) d.x = -30;
       var g = dctx.createRadialGradient(d.x - d.r * .3, d.y - d.r * .3, d.r * .1, d.x, d.y, d.r);
       g.addColorStop(0, 'rgba(255,255,255,' + d.a + ')'); g.addColorStop(1, 'rgba(255,255,255,' + (d.a * .55) + ')');
-      dctx.beginPath(); dctx.arc(d.x, d.y, d.r, 0, 6.2832); dctx.fillStyle = g; dctx.shadowColor = 'rgba(61,123,53,.10)'; dctx.shadowBlur = 8; dctx.fill();
+      dctx.beginPath(); dctx.arc(d.x, d.y, d.r, 0, 6.2832); dctx.fillStyle = g; if (lite) dctx.shadowBlur = 0; else { dctx.shadowColor = 'rgba(61,123,53,.10)'; dctx.shadowBlur = 8; } dctx.fill();
     });
   }
   var ticking = false;
-  function req() { if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; frame(); tickFrame(); safeFrame(); if (!reduce) spriteFrame(); }); } }
+  function req() { if (!ticking) { ticking = true; requestAnimationFrame(function (t) { ticking = false; frame(); tickFrame(); safeFrame(); if (!lite) spriteFrame(); if (reduce) dustFrame(t); }); } }
   addEventListener('scroll', req, { passive: true });
-  addEventListener('resize', function () { size(); dustSize(); req(); });
+  addEventListener('resize', function () { var w = sizedW; size(); if (innerWidth !== w || !dots.length) dustSize(); req(); });
   // 배경 원은 스크롤하지 않아도 천천히 돌아요
-  if (!reduce) setInterval(function () { var s = document.querySelector('.promise'); var r = s.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) frame(); }, 50);
+  if (!reduce) setInterval(function () { if (lite) return; var s = document.querySelector('.promise'); var r = s.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) frame(); }, 50);
   // 가만히 있어도 살짝 떠 있는 느낌 (둥실)
-  if (!reduce) (function loop(t) { spriteFrame(); dustFrame(t || 0); requestAnimationFrame(loop); })();
-  size(); dustSize(); frame(); tickFrame(); safeFrame(); if (reduce) dustFrame(0);
-})();
+  if (!reduce) (function loop(t) { if (!lite) spriteFrame(); dustFrame(t || 0); requestAnimationFrame(loop); })();
+  // 처음 2초 동안 화면 속도를 재서, 많이 버벅이면 가벼운 모드로 바꿔요
+  (function probe() { var n = 0, slow = 0, last = 0; function f(t) { if (document.hidden) return; if (last) { n++; if (t - last > 45) slow++; } last = t; if (n < 90) requestAnimationFrame(f); else if (slow > 25) setLite(); } setTimeout(function () { requestAnimationFrame(f); }, 600); })();
+  size(true); dustSize(); frame(); tickFrame(); safeFrame(); spriteFrame(); dustFrame(0);
+} catch (e) { introFallback(); } })();
 </script>
 </body>
 </html>
