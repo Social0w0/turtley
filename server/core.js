@@ -14,6 +14,16 @@ const isAge = k => AGES.some(a => a.key === k);
 const SLOT_RE = /^[월화수목금토] (10|13|15|16|17|19)$/;
 const maskPhone = s => s.replace(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/g, '(연락처 가림)');
 
+// 채팅 사진: 최대 크기와 실제 파일 머리(매직 바이트)로 형식 확인
+const IMG_MAX = 3 * 1024 * 1024;
+function sniffImage(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 8 && b.readUInt32BE(0) === 0x89504e47) return 'image/png';
+  if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length > 6 && /^GIF8[79]a$/.test(b.toString('ascii', 0, 6))) return 'image/gif';
+  return null;
+}
+
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
 
@@ -46,8 +56,8 @@ function createCore(db, auth, opts = {}) {
     if (!th) th = db.insert('threads', { a, b, tutorId: tutorId || null, msgs: [{ from: 'sys', t: '연락처는 서로 공개되지 않아요. 대화는 터틀리 안에서만 이어져요.', at: now() }] });
     return th;
   }
-  function pushMsg(th, from, t) {
-    th.msgs.push({ from, t, at: now() });
+  function pushMsg(th, from, t, img) {
+    th.msgs.push({ from, t, at: now(), ...(img ? { img } : {}) });
     db.update('threads', th.id, { msgs: th.msgs });
   }
   // 이 대화에서 나는 누구인지: 당사자면 내 id, 관리자가 안심센터 문의를 보면 'center'
@@ -82,7 +92,7 @@ function createCore(db, auth, opts = {}) {
     const unread = th.msgs.filter(m => m.from !== side && m.from !== 'sys' && m.at > seenAt).length;
     return {
       id: th.id, name, center, tutorId: otherTutor?.id || null, hue: otherTutor?.hue || null, unread,
-      msgs: th.msgs.map(m => ({ me: m.from === side, sys: m.from === 'sys', t: m.t, at: m.at })),
+      msgs: th.msgs.map(m => ({ me: m.from === side, sys: m.from === 'sys', t: m.t, at: m.at, ...(m.img ? { img: m.img } : {}) })),
     };
   }
   const myThreads = me => db.filter('threads', th => !!sideOf(th, me)).map(th => viewThread(th, me))
@@ -401,9 +411,25 @@ function createCore(db, auth, opts = {}) {
     const fresh = db.find('threads', x => x.id === th.id); markRead(fresh, me.id);
     return { thread: viewThread(fresh, me) };
   });
-  function sendMsg(th, me, text) {
+  // 채팅 사진: 브라우저가 줄여서 data URL 로 보내요. 서버는 형식·크기를 다시 확인하고
+  // 저장소(파일 폴더 또는 Postgres 별도 표)에 넣은 뒤 /files/<id> 주소만 메시지에 남겨요.
+  // 서버 없는 미리보기(저장소에 putFile 없음)에서는 data URL 을 그대로 둬요.
+  async function saveImage(v) {
+    if (v === undefined || v === null || v === '') return null;
+    const m = typeof v === 'string' && v.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!m) fail(400, '사진은 JPG·PNG·WEBP·GIF 파일만 보낼 수 있어요.');
+    const bytes = Math.floor(m[2].length * 3 / 4) - (m[2].endsWith('==') ? 2 : m[2].endsWith('=') ? 1 : 0);
+    if (bytes > IMG_MAX) fail(413, `사진이 너무 커요. ${IMG_MAX / 1024 / 1024}MB 이하로 보내 주세요.`);
+    if (!db.putFile) return v;
+    const buf = Buffer.from(m[2], 'base64');
+    if (sniffImage(buf) !== m[1]) fail(400, '사진 파일이 올바르지 않아요.');
+    const id = db.id();
+    await db.putFile(id, m[1], buf);
+    return '/files/' + id;
+  }
+  function sendMsg(th, me, text, img) {
     const side = sideOf(th, me);
-    pushMsg(th, side, maskPhone(text));
+    pushMsg(th, side, maskPhone(text), img);
     if (side === 'center') return;
     const otherId = th.a === me.id ? th.b : th.a;
     if (!otherId) {
@@ -421,11 +447,13 @@ function createCore(db, auth, opts = {}) {
     const th = findThread(m[1], me); markRead(th, sideOf(th, me));
     return { thread: viewThread(th, me) };
   });
-  on('POST', /^\/threads\/([^/]+)\/messages$/, ({ me, body, m }) => {
+  on('POST', /^\/threads\/([^/]+)\/messages$/, async ({ me, body, m }) => {
     need(me);
     const th = findThread(m[1], me);
-    const text = str(body.text, 500); if (!text) fail(400, '메시지를 적어 주세요.');
-    sendMsg(th, me, text);
+    const text = multi(body.text, 500);
+    const img = await saveImage(body.image);
+    if (!text && !img) fail(400, '메시지를 적어 주세요.');
+    sendMsg(th, me, text, img);
     const fresh = db.find('threads', x => x.id === th.id); markRead(fresh, sideOf(fresh, me));
     return { thread: viewThread(fresh, me) };
   });

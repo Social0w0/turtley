@@ -222,3 +222,38 @@ test('아이 단계 수정, 관심 저장', async () => {
   assert.deepEqual((await state(p)).saved.tutor, ['t4']);
   assert.equal((await call('/saved/tutor/t4', { method: 'POST', token: p })).data.saved, false);
 });
+
+test('채팅: 사진을 보내고 받아요 (형식·크기 확인)', async () => {
+  const p = await demo('parent');
+  const t = await demo('tutor');
+  const open = await call('/threads', { method: 'POST', token: p, body: { tutorId: 't1' } });
+  const id = open.data.thread.id;
+  // 1x1 PNG
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const r = await call(`/threads/${id}/messages`, { method: 'POST', token: p, body: { image: 'data:image/png;base64,' + png } });
+  assert.equal(r.status, 200);
+  const last = r.data.thread.msgs.at(-1);
+  assert.equal(last.t, '');
+  assert.match(last.img, /^\/files\/[0-9a-f-]{36}$/);
+  // 사진 주소로 실제 파일이 나와요
+  const f = await fetch(base.replace(/\/api$/, '') + last.img);
+  assert.equal(f.status, 200);
+  assert.equal(f.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await f.arrayBuffer()), Buffer.from(png, 'base64'));
+  // 상대방도 사진 메시지를 받아요 + 글과 함께 보내기
+  const tl = (await call('/threads/' + id, { token: t })).data.thread;
+  assert.equal(tl.msgs.at(-1).img, last.img);
+  const cap = await call(`/threads/${id}/messages`, { method: 'POST', token: t, body: { text: '숙제 사진이에요', image: 'data:image/png;base64,' + png } });
+  assert.equal(cap.data.thread.msgs.at(-1).t, '숙제 사진이에요');
+  assert.ok(cap.data.thread.msgs.at(-1).img);
+  // 형식이 다르거나, 머리가 맞지 않거나, 너무 크면 거절
+  assert.equal((await call(`/threads/${id}/messages`, { method: 'POST', token: p, body: { image: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' } })).status, 400);
+  assert.equal((await call(`/threads/${id}/messages`, { method: 'POST', token: p, body: { image: 'data:image/jpeg;base64,' + png } })).status, 400);
+  const big = 'data:image/png;base64,' + Buffer.alloc(3.2 * 1024 * 1024).toString('base64');
+  assert.equal((await call(`/threads/${id}/messages`, { method: 'POST', token: p, body: { image: big } })).status, 413);
+  // 글도 사진도 없으면 거절, 없는 사진 주소는 404
+  assert.equal((await call(`/threads/${id}/messages`, { method: 'POST', token: p, body: { text: ' ' } })).status, 400);
+  assert.equal((await fetch(base.replace(/\/api$/, '') + '/files/00000000-0000-0000-0000-000000000000')).status, 404);
+  // 다른 API 는 여전히 작은 본문만 받아요
+  assert.equal((await call('/posts', { method: 'POST', token: p, body: { title: 'x', body: 'y'.repeat(200 * 1024) } })).status, 413);
+});
