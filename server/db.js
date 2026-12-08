@@ -10,6 +10,8 @@ const EMPTY = () => ({
   threads: [], posts: [], library: [], saved: [], meta: {},
 });
 
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
 class Store {
   constructor(file) {
     this.file = file; // null 이면 메모리 전용 (테스트용)
@@ -53,6 +55,25 @@ class Store {
     const before = this.data[table].length;
     this.data[table] = this.data[table].filter(r => !fn(r));
     if (this.data[table].length !== before) this.save();
+  }
+
+  // 채팅 사진 같은 파일. 상태 JSON 과 따로 둬서 매번 저장하는 데이터가 커지지 않게 해요.
+  // 파일 저장소면 data/uploads/<id>.<확장자>, 메모리 저장소(테스트)면 메모리에만.
+  get fileDir() { return this.file ? path.join(path.dirname(this.file), 'uploads') : null; }
+  async putFile(id, mime, buf) {
+    if (!/^[0-9a-f-]{36}$/.test(id) || !EXT[mime]) throw new Error('bad file');
+    if (!this.fileDir) { (this.mem ||= new Map()).set(id, { mime, buf }); return; }
+    fs.mkdirSync(this.fileDir, { recursive: true });
+    fs.writeFileSync(path.join(this.fileDir, `${id}.${EXT[mime]}`), buf);
+  }
+  async getFile(id) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!this.fileDir) return this.mem?.get(id) || null;
+    for (const [mime, ext] of Object.entries(EXT)) {
+      const f = path.join(this.fileDir, `${id}.${ext}`);
+      if (fs.existsSync(f)) return { mime, buf: fs.readFileSync(f) };
+    }
+    return null;
   }
 
   isEmpty() { return this.data.users.length === 0; }

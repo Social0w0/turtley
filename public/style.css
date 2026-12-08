@@ -482,7 +482,7 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 /* ================= 채팅 ================= */
 .msgs{display:flex;flex-direction:column;gap:6px;padding:10px 16px 12px}
 .bub{max-width:78%;padding:10px 14px;border-radius:16px;font-size:16.5px;line-height:1.5;white-space:pre-wrap}
-.bub.me{align-self:flex-end;background:var(--tint);color:var(--tint-ink);border-bottom-right-radius:4px}
+.bub.me{display:block;padding:10px 14px;align-self:flex-end;background:var(--tint);color:var(--tint-ink);border-radius:16px 16px 4px 16px}
 .bub.you{align-self:flex-start;background:var(--cell);border-bottom-left-radius:4px}
 .bub.sys{align-self:center;background:none;color:var(--muted);font-size:13.5px;text-align:center;max-width:92%}
 .tm-s{font-size:12.5px;color:var(--muted);align-self:flex-end;margin:-2px 4px 4px}
@@ -493,6 +493,22 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 .compose .send{width:44px;height:44px;border-radius:50%;border:0;background:var(--tint);color:var(--tint-ink);display:grid;place-items:center;flex:none}
 .quick{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
 .quick::-webkit-scrollbar{display:none}
+/* 채팅 사진 */
+.compose{flex-wrap:wrap}
+.compose .pick{width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;flex:none;cursor:pointer}
+.compose .pick:hover{color:var(--tint-text);background:var(--tint-soft)}
+.picatt{flex-basis:100%;display:flex;align-items:center;gap:12px;padding:0 0 4px 4px}
+.picatt[hidden]{display:none}
+.picatt img{width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid var(--card-line)}
+.picatt span{flex:1;font-size:15px;font-weight:600;display:flex;flex-direction:column;gap:2px}
+.picatt small{font-size:13px;font-weight:400;color:var(--muted)}
+.bub.has-pic{padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:min(260px,72%)}
+.bub.has-pic span{padding:4px 10px 5px;text-align:left}
+.bub .pic{display:block;padding:0;border:0;background:none;cursor:zoom-in;border-radius:12px;overflow:hidden}
+.bub .pic img{display:block;width:100%;max-height:320px;min-height:80px;object-fit:cover;background:var(--cell2)}
+.lightbox{position:absolute;inset:0;z-index:60;background:rgba(10,14,10,.92);display:grid;place-items:center;padding:24px;cursor:zoom-out;outline:none}
+.lightbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.lightbox .ib{position:absolute;top:14px;right:14px;color:#fff}
 
 /* ================= 커뮤니티 · e-도서관 ================= */
 .post{display:block;width:100%;border:0;border-top:1px solid var(--sep);text-align:left;background:none;padding:18px 0;border-radius:0;margin:0}

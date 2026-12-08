@@ -40,6 +40,7 @@ const IC = {
   sprout: '<path d="M12 21v-8.5"/><path d="M12 12.5C12 8.5 9 6 4.5 6c0 4 3 6.5 7.5 6.5zM12 11c0-3.5 2.6-5.8 6.5-5.8 0 3.5-2.6 5.8-6.5 5.8z"/>',
   flag: '<path d="M5.5 21V4h11l-2.2 4.2L16.5 12.5h-11"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.7"/><path d="m4 17.5 5-5 4 4 2.5-2.5 5 5"/>',
   send: '<path d="M5 12 20 4.5 15 20l-3-6.5z"/><path d="m12 13.5 8-9"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
   meh: '<circle cx="12" cy="12" r="9"/><path d="M8.5 15h7M9 9.5h.01M15 9.5h.01"/>',
@@ -1118,7 +1119,7 @@ function vLessons() {
 /* ===================== 채팅 ===================== */
 function vChat() {
   return { title: '채팅', html: `${backBar('채팅', 'my')}<div class="sec" style="margin-top:8px">${S.threads.length ? `<div class="list">${S.threads.map(th => { const last = [...th.msgs].reverse().find(m => !m.sys) || th.msgs[0] || { t: '' };
-    return `<a class="row" href="#room-${th.id}" style="min-height:72px">${th.center ? `<span class="av sm" style="background:var(--sky)">${ic('shield', 18)}</span>` : av({ name: th.name, hue: th.hue }, 'sm')}<span class="rt"><b style="font-weight:${th.unread ? 800 : 600}">${esc(th.name)}</b><small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last.t)}</small></span><span class="rv" style="font-size:12.5px;display:flex;flex-direction:column;align-items:flex-end;gap:4px">${last.at ? atTxt(last.at) : ''}${th.unread ? `<span class="unb" aria-label="안 읽은 메시지 ${th.unread}개">${th.unread > 99 ? '99+' : th.unread}</span>` : ''}</span></a>`; }).join('')}</div>` : `<div class="empty"><img src="${TURTLE}" alt=""><b>아직 대화가 없어요</b><p>선생님 프로필에서 상담하기를 눌러 보세요.</p></div>`}
+    return `<a class="row" href="#room-${th.id}" style="min-height:72px">${th.center ? `<span class="av sm" style="background:var(--sky)">${ic('shield', 18)}</span>` : av({ name: th.name, hue: th.hue }, 'sm')}<span class="rt"><b style="font-weight:${th.unread ? 800 : 600}">${esc(th.name)}</b><small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last.t || (last.img ? '사진' : ''))}</small></span><span class="rv" style="font-size:12.5px;display:flex;flex-direction:column;align-items:flex-end;gap:4px">${last.at ? atTxt(last.at) : ''}${th.unread ? `<span class="unb" aria-label="안 읽은 메시지 ${th.unread}개">${th.unread > 99 ? '99+' : th.unread}</span>` : ''}</span></a>`; }).join('')}</div>` : `<div class="empty"><img src="${TURTLE}" alt=""><b>아직 대화가 없어요</b><p>선생님 프로필에서 상담하기를 눌러 보세요.</p></div>`}
   ${role() === 'admin' ? '<p class="cap" style="margin-top:12px">안심센터 문의에는 관리자 계정으로 답해요.</p>' : `<button class="btn block ghost" id="ctr" style="margin-top:12px">${ic('shield', 20)}터틀리 안심센터에 문의</button>`}</div>
  <p class="cap" style="padding:0 20px">전화번호는 서로 공개되지 않아요. 새 메시지는 자동으로 들어와요.</p>`, mount() { const c = $('#ctr'); if (c) c.onclick = () => openThread(null, ''); } };
 }
@@ -1128,31 +1129,84 @@ function vRoom(p) {
   return { title: th0.name, html: `${backBar(esc(th0.name), 'chat', th0.tutorId && role() !== 'tutor' ? `<a class="ib" href="#tutor-${th0.tutorId}" aria-label="프로필 보기">${ic('user', 22)}</a>` : '')}
  <div class="msgs" id="msgs"></div>
  <div class="quick">${quick.map(q => `<button class="chip" data-q="${q}">${q}</button>`).join('')}</div>
- <form class="compose" id="mf"><textarea id="mt" rows="1" placeholder="메시지" aria-label="메시지"></textarea><button class="send" aria-label="보내기">${ic('send', 20)}</button></form>`,
+ <form class="compose" id="mf"><div class="picatt" id="picatt" hidden></div><button type="button" class="pick" id="picbtn" aria-label="사진 보내기">${ic('image', 24)}</button><input type="file" id="picin" accept="image/*" hidden><textarea id="mt" rows="1" placeholder="메시지" aria-label="메시지"></textarea><button class="send" aria-label="보내기">${ic('send', 20)}</button></form>`,
   mount() {
-    let th = th0, sig = '', pending = [];
+    let th = th0, sig = '', pending = [], pick = null; // pick: 보내기 전에 고른 사진 (data URL)
     const keep = t => { th = t; const i = S.threads.findIndex(x => x.id === t.id); if (i >= 0) S.threads[i] = { ...t, unread: 0 }; };
+    const pic = src => /^(\/files\/[0-9a-f-]+|data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+)$/.test(src || '') ? `<button type="button" class="pic" data-pic aria-label="사진 크게 보기"><img src="${src}" alt="" loading="lazy"></button>` : '';
+    const bub = (m, cls) => (m.img ? `<div class="bub ${cls} has-pic">${pic(m.img)}${m.t ? `<span data-say>${esc(m.t)}</span>` : ''}</div>` : `<div class="bub ${cls}" data-say>${esc(m.t)}</div>`);
     const draw = () => {
       const s2 = th.msgs.length + '|' + pending.length; if (s2 === sig) return; sig = s2;
       const box = $('#msgs'); if (!box) return; const atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
-      box.innerHTML = th.msgs.map(m => m.sys ? `<div class="bub sys">${esc(m.t)}</div>` : `<div class="bub ${m.me ? 'me' : 'you'}" data-say>${esc(m.t)}</div><span class="tm-s ${m.me ? '' : 'l'}">${atTxt(m.at)}</span>`).join('')
-        + pending.map(t => `<div class="bub me sending" data-say>${esc(t)}</div><span class="tm-s">보내는 중…</span>`).join('');
+      box.innerHTML = th.msgs.map(m => m.sys ? `<div class="bub sys">${esc(m.t)}</div>` : `${bub(m, m.me ? 'me' : 'you')}<span class="tm-s ${m.me ? '' : 'l'}">${atTxt(m.at)}</span>`).join('')
+        + pending.map(p => `${bub(p, 'me sending')}<span class="tm-s">보내는 중…</span>`).join('');
       if (atEnd || pending.length) setTimeout(() => view.scrollTop = view.scrollHeight, 10);
+      // 사진이 늦게 뜨면 높이가 바뀌니, 맨 아래 근처를 보고 있었다면 다시 맨 아래로
+      $$('img', box).forEach(im => { if (!im.complete) im.onload = () => { if (view.scrollHeight - view.scrollTop - view.clientHeight < 400) view.scrollTop = view.scrollHeight; }; });
     };
     th.unread = 0; draw(); setTimeout(() => view.scrollTop = view.scrollHeight, 10);
     api(`/threads/${th.id}`).then(r => { keep(r.thread); draw(); }).catch(() => {}); // 들어오면 읽음 처리
+    const showPick = () => {
+      const a = $('#picatt'); a.hidden = !pick;
+      a.innerHTML = pick ? `<img src="${pick}" alt="보낼 사진"><span>사진 1장<small>보내기를 누르면 전송돼요</small></span><button type="button" class="ib plain" id="picx" aria-label="사진 빼기">${ic('x', 20)}</button>` : '';
+      if (pick) $('#picx').onclick = () => { pick = null; showPick(); $('#mt').focus(); };
+    };
+    const choose = async file => {
+      if (!file) return;
+      try { pick = await shrinkImage(file); showPick(); $('#mt').focus(); }
+      catch (e) { toast(e.message); }
+    };
     const send = async v => {
-      v = v.trim(); if (!v) return; $('#mt').value = ''; $('#mt').style.height = ''; pending.push(v); draw();
-      try { const r = await api(`/threads/${th.id}/messages`, { method: 'POST', body: { text: v } }); pending.splice(pending.indexOf(v), 1); keep(r.thread); }
-      catch (e) { pending.splice(pending.indexOf(v), 1); $('#mt').value = v; toast(e.message); }
+      v = v.trim(); const img = pick; if (!v && !img) return;
+      $('#mt').value = ''; $('#mt').style.height = ''; pick = null; showPick();
+      const p = { t: v, img }; pending.push(p); draw();
+      try { const r = await api(`/threads/${th.id}/messages`, { method: 'POST', body: img ? { text: v, image: img } : { text: v } }); pending.splice(pending.indexOf(p), 1); keep(r.thread); }
+      catch (e) { pending.splice(pending.indexOf(p), 1); $('#mt').value = v; pick = img; showPick(); toast(e.message); }
       sig = ''; draw();
     };
     $('#mf').onsubmit = e => { e.preventDefault(); send($('#mt').value); };
     $('#mt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($('#mt').value); } };
     $('#mt').oninput = e => { const t = e.target; t.style.height = ''; t.style.height = Math.min(120, t.scrollHeight) + 'px'; };
+    $('#mt').onpaste = e => { const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); choose(f); } };
+    $('#picbtn').onclick = () => $('#picin').click();
+    $('#picin').onchange = e => { choose(e.target.files[0]); e.target.value = ''; };
+    $('#msgs').onclick = e => { const b = e.target.closest('[data-pic]'); if (b) openPic($('img', b).src, b); };
     $$('[data-q]').forEach(b => b.onclick = () => send(b.dataset.q));
     poll = setInterval(async () => { if (curRoute !== 'room') return clearInterval(poll); if (document.hidden) return; try { keep((await api(`/threads/${th.id}`)).thread); draw(); } catch { /* 잠깐 끊겨도 다음에 다시 */ } }, 2000);
   } };
+}
+
+// 사진은 긴 쪽 1600px·JPEG 로 줄여서 보내요 (휴대폰 원본도 수백 KB 정도로). 작은 GIF 는 움직임을 살려 그대로.
+const PIC_MAX_SIDE = 1600, PIC_MAX_BYTES = 2.8 * 1024 * 1024;
+const readURL = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+async function shrinkImage(file) {
+  if (!file.type.startsWith('image/')) throw new Error('사진 파일만 보낼 수 있어요.');
+  if (file.size > 30 * 1024 * 1024) throw new Error('30MB보다 큰 사진은 보낼 수 없어요.');
+  if (file.type === 'image/gif' && file.size <= 2 * 1024 * 1024) return readURL(file);
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url;
+    try { await im.decode(); } catch { throw new Error('이 사진은 열 수 없어요. JPG나 PNG 사진으로 보내 주세요.'); }
+    let side = PIC_MAX_SIDE;
+    for (let i = 0; i < 4; i++) {
+      const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      const out = c.toDataURL('image/jpeg', i ? 0.75 : 0.85);
+      if (out.length * 0.75 <= PIC_MAX_BYTES) return out;
+      side = Math.round(side * 0.7);
+    }
+    throw new Error('사진이 너무 커요. 다른 사진으로 보내 주세요.');
+  } finally { URL.revokeObjectURL(url); }
+}
+// 채팅 사진 크게 보기: 아무 데나 누르거나 Esc 로 닫아요
+function openPic(src, from) {
+  const d = document.createElement('div'); d.className = 'lightbox'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', '사진 크게 보기'); d.tabIndex = -1;
+  d.innerHTML = `<img src="${esc(src)}" alt=""><button type="button" class="ib plain" aria-label="닫기">${ic('x', 26)}</button>`;
+  const key = e => { if (e.key === 'Escape') close(); };
+  const close = () => { d.remove(); document.removeEventListener('keydown', key); from?.focus(); };
+  d.onclick = close; document.addEventListener('keydown', key);
+  layer.appendChild(d); d.focus();
 }
 
 // 어느 화면에 있든 새 메시지를 확인해서 점·목록·알림을 갱신해요
@@ -1165,7 +1219,7 @@ async function checkInbox() {
   const before = Object.fromEntries(S.threads.map(t => [t.id, t.msgs.length]));
   inboxSig = sig; S.threads = ts;
   const fresh = ts.find(t => t.unread && t.msgs.length > (before[t.id] || 0) && !t.msgs.at(-1).me && !t.msgs.at(-1).sys);
-  if (fresh) toast(`${fresh.name}: ${fresh.msgs.at(-1).t.slice(0, 40)}`);
+  if (fresh) toast(`${fresh.name}: ${(fresh.msgs.at(-1).t || '사진을 보냈어요').slice(0, 40)}`);
   if (curRoute === 'chat' && !$('.sheet', layer)) { const y = view.scrollTop; render(); view.scrollTop = y; return; }
   // 다른 화면은 입력 중일 수 있으니 다시 그리지 않고 점만 바꿔요
   const has = unreadAll() > 0;

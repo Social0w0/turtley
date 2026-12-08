@@ -16,6 +16,8 @@ function createApp(db, opts = {}) {
   const app = express();
   app.set('trust proxy', 1); // Render 는 프록시 뒤라서 https 주소를 제대로 알려면 필요해요
   const core = createCore(db, nodeAuth);
+  // 채팅 사진 메시지만 큰 본문 허용 (사진은 브라우저에서 줄여서 보내요, 서버 한도 3MB)
+  app.use(/^\/api\/threads\/[^/]+\/messages$/, express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   // 카카오 로그인 (/auth/kakao, /oauth, /api/auth/oauth)
@@ -33,6 +35,16 @@ function createApp(db, opts = {}) {
     res.status(out.status).json(out.body);
   });
 
+  // 채팅 사진. 주소가 추측할 수 없는 무작위 id 라서 대화에 올라온 주소로만 열려요.
+  app.get('/files/:id', async (req, res, next) => {
+    try {
+      const f = await db.getFile?.(req.params.id);
+      if (!f) return res.status(404).end();
+      res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
+      res.end(f.buf);
+    } catch (e) { next(e); }
+  });
+
   // 정적 파일
   const root = path.join(__dirname, '..');
   const fontDir = (pkg, sub = '') => path.join(path.dirname(require.resolve(pkg + '/package.json')), sub);
@@ -45,7 +57,7 @@ function createApp(db, opts = {}) {
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     console.error(err);
-    res.status(err.status || 500).json({ error: err.status === 400 ? '잘못된 요청이에요.' : '서버 오류가 발생했어요.' });
+    res.status(err.status || 500).json({ error: err.status === 413 ? '사진이 너무 커요. 더 작은 사진으로 보내 주세요.' : err.status === 400 ? '잘못된 요청이에요.' : '서버 오류가 발생했어요.' });
   });
   return app;
 }

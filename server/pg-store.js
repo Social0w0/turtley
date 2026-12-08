@@ -36,9 +36,25 @@ class PgStore extends Store {
       data jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     )`);
+    // 채팅 사진은 상태 행과 따로 저장 (상태 행을 매번 통째로 덮어쓰기 때문에)
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS turtley_files (
+      id text PRIMARY KEY,
+      mime text NOT NULL,
+      data bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`);
     const { rows } = await this.pool.query('SELECT data FROM turtley_state WHERE id = 1');
     this.data = rows[0] ? { ...EMPTY(), ...rows[0].data } : EMPTY();
     return this;
+  }
+
+  async putFile(id, mime, buf) {
+    await this.pool.query('INSERT INTO turtley_files (id, mime, data) VALUES ($1, $2, $3)', [id, mime, buf]);
+  }
+  async getFile(id) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    const { rows } = await this.pool.query('SELECT mime, data FROM turtley_files WHERE id = $1', [id]);
+    return rows[0] ? { mime: rows[0].mime, buf: rows[0].data } : null;
   }
 
   save() {
