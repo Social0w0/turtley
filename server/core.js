@@ -223,7 +223,7 @@ function createCore(db, auth, opts = {}) {
     need(me);
     const patch = {};
     if (body.region !== undefined && REGIONS.includes(body.region)) patch.region = body.region;
-    if (body.name !== undefined && str(body.name, 30)) patch.name = str(body.name, 30);
+    if (body.name !== undefined && str(body.name, 30)) { patch.name = str(body.name, 30); patch.nameManual = true; }
     return { user: pubUser(db.update('users', me.id, patch)) };
   });
 
@@ -541,6 +541,10 @@ function createCore(db, auth, opts = {}) {
   function oauthLogin({ provider, id, name, email }) {
     const key = provider + 'Id';
     let u = db.find('users', x => x[key] === id);
+    const nick = str(name, 30);
+    // 직접 이름을 바꾼 적이 없으면 로그인할 때마다 카카오·네이버 쪽 이름을 따라가요
+    // (처음 로그인 때 닉네임 동의가 없어서 '터틀리 회원'으로 만들어진 계정도 여기서 고쳐져요)
+    if (u && nick && !u.nameManual && u.name !== nick) u = db.update('users', u.id, { name: nick });
     if (!u) {
       const em = str(email, 100).toLowerCase();
       u = db.insert('users', {

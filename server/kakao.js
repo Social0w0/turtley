@@ -42,12 +42,18 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
   const back = (res, hash) => res.redirect(302, '/#' + hash);
   const fail = (res, why, err) => { if (err) console.error('[kakao]', why, err.message || err); return back(res, 'oauth-error=' + why); };
 
-  app.get('/auth/kakao', (req, res) => {
-    if (!enabled()) return fail(res, 'off');
-    const state = crypto.randomBytes(16).toString('hex');
+  // scope 를 주면 그 항목만 다시 동의받아요 (닉네임 추가 동의용). 처음엔 콘솔에 설정한 동의항목을 그대로 써요.
+  const toKakao = (req, res, scope) => {
+    const state = crypto.randomBytes(16).toString('hex') + (scope ? '.n' : '');
     res.cookie(STATE_COOKIE, state, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 10 * 60 * 1000, path: '/' });
     const q = new URLSearchParams({ response_type: 'code', client_id: env.KAKAO_REST_API_KEY, redirect_uri: redirectUri(req), state });
+    if (scope) q.set('scope', scope);
     res.redirect(302, `${AUTH_URL}?${q}`);
+  };
+
+  app.get('/auth/kakao', (req, res) => {
+    if (!enabled()) return fail(res, 'off');
+    toKakao(req, res);
   });
 
   app.get('/oauth', async (req, res) => {
@@ -67,10 +73,14 @@ function mountKakao(app, core, { fetchImpl = globalThis.fetch, env: given = proc
       const me = await mr.json();
       if (!mr.ok || !me.id) throw Object.assign(new Error(`me ${mr.status} ${me.code || ''} ${me.msg || ''}`), { code: me.code ? 'API' + me.code : '' });
       const acc = me.kakao_account || {};
+      const nickname = (acc.profile?.nickname || me.properties?.nickname || '').trim();
+      // 닉네임 동의항목은 켜져 있는데 이 사용자가 아직 동의하지 않았으면, 닉네임만 한 번 더 동의받아요.
+      // (콘솔에 없는 항목을 scope 로 요청하면 카카오가 KOE205 오류를 내서, needs_agreement 일 때만 요청해요)
+      if (!nickname && acc.profile_nickname_needs_agreement && !saved.endsWith('.n')) return toKakao(req, res, 'profile_nickname');
       const out = core.oauthLogin({
         provider: 'kakao',
         id: String(me.id),
-        name: acc.profile?.nickname || me.properties?.nickname || '',
+        name: nickname,
         email: acc.is_email_valid && acc.is_email_verified ? acc.email : '',
       });
       return back(res, 'oauth=' + issueTicket(out.token));

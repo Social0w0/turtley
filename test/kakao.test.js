@@ -5,6 +5,7 @@ const { createApp } = require('../server/app');
 const { seed } = require('../server/seed');
 
 // 카카오 서버 대신 쓰는 가짜 fetch
+let meReply = { id: 42, kakao_account: { profile: { nickname: '거북맘' } } };
 const calls = [];
 const fakeFetch = async (url, opts = {}) => {
   calls.push({ url, opts });
@@ -14,7 +15,7 @@ const fakeFetch = async (url, opts = {}) => {
     if (b.get('code') !== 'good' || b.get('client_secret') !== 'sec') return { ok: false, status: 401, json: async () => ({ error: 'invalid_client', error_code: 'KOE010' }) };
     return json({ access_token: 'at' });
   }
-  if (url.startsWith('https://kapi.kakao.com/v2/user/me')) return json({ id: 42, kakao_account: { profile: { nickname: '거북맘' } } });
+  if (url.startsWith('https://kapi.kakao.com/v2/user/me')) return json(meReply);
   throw new Error('unexpected ' + url);
 };
 
@@ -67,4 +68,51 @@ test('카카오 로그인: state 가 다르거나 취소하면 돌려보냄', as
   assert.equal((await get('/oauth?error=access_denied')).headers.get('location'), '/#oauth-error=cancel');
   const s2 = await start();
   assert.equal((await get(`/oauth?code=bad&state=${s2.state}`, s2.cookie)).headers.get('location'), '/#oauth-error=kakao-KOE010');
+});
+
+async function login(path = '/auth/kakao') {
+  const r = await get(path);
+  const loc = new URL(r.headers.get('location'));
+  return { state: loc.searchParams.get('state'), scope: loc.searchParams.get('scope'), cookie: r.headers.get('set-cookie').split(';')[0] };
+}
+async function finish(state, cookie) {
+  const r = await get(`/oauth?code=good&state=${state}`, cookie);
+  return r.headers.get('location');
+}
+async function me(loc) {
+  const code = loc.match(/^\/#oauth=(\w+)$/)[1];
+  const { token } = await (await fetch(base + '/api/auth/oauth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
+  return { token, user: (await (await fetch(base + '/api/state', { headers: { Authorization: 'Bearer ' + token } })).json()).user };
+}
+
+test('카카오 로그인: 닉네임 동의가 빠졌으면 닉네임만 한 번 더 동의받고 그 이름을 써요', async () => {
+  meReply = { id: 77, kakao_account: { profile_nickname_needs_agreement: true } };
+  const a = await login();
+  assert.equal(a.scope, null);
+  const loc = await finish(a.state, a.cookie);
+  const u = new URL(loc, base);
+  assert.equal(u.origin + u.pathname, 'https://kauth.kakao.com/oauth/authorize');
+  assert.equal(u.searchParams.get('scope'), 'profile_nickname');
+  // 다시 동의했는데도 닉네임을 안 주면 무한 반복하지 않고 그냥 로그인
+  const state2 = u.searchParams.get('state');
+  const loc2 = await finish(state2, `tt_kakao_state=${state2}`);
+  assert.match(loc2, /^\/#oauth=/);
+  assert.equal((await me(loc2)).user.name, '터틀리 회원');
+  // 다음엔 닉네임이 오면 '터틀리 회원'이 카카오 닉네임으로 바뀌어요
+  meReply = { id: 77, kakao_account: { profile: { nickname: '꼬북이네' } } };
+  const b = await login();
+  const { user } = await me(await finish(b.state, b.cookie));
+  assert.equal(user.name, '꼬북이네');
+});
+
+test('카카오 로그인: 직접 바꾼 이름은 카카오 닉네임으로 덮지 않아요', async () => {
+  meReply = { id: 88, kakao_account: { profile: { nickname: '처음이름' } } };
+  let s = await login();
+  const { token, user } = await me(await finish(s.state, s.cookie));
+  assert.equal(user.name, '처음이름');
+  await fetch(base + '/api/me', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ name: '내가정한이름' }) });
+  meReply = { id: 88, kakao_account: { profile: { nickname: '카톡새이름' } } };
+  s = await login();
+  assert.equal((await me(await finish(s.state, s.cookie))).user.name, '내가정한이름');
+  meReply = { id: 42, kakao_account: { profile: { nickname: '거북맘' } } };
 });
